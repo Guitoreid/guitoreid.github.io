@@ -1,6 +1,6 @@
 // Guarda o app no celular para abrir sem internet e avisa contas vencendo.
 // Troque a versão a cada atualização do app.
-const VERSAO = "din-v6";
+const VERSAO = "din-v8";
 const AGENDA = "caderneta-agenda";
 const CONFIG = "din-config";   // assinatura.json fica num cache próprio, que sobrevive às atualizações
 const ARQUIVOS = ["./", "index.html", "manifest.json", "privacidade.html", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
