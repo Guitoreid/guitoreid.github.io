@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.srcstudio.din",
+      "sha256_cert_fingerprints": [
+        "A1:38:4B:30:32:CA:18:B0:71:24:BA:C6:97:F8:65:E9:65:62:65:AC:28:14:DD:7D:5A:D1:C9:48:10:CE:51:AF"
+      ]
+    }
+  }
+]
