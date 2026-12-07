@@ -2460,7 +2460,7 @@ function renderAjustes(){
     <label class="field"><span class="label">Dias de trabalho por semana (para a meta diária)</span><select id="diasSemana">${[3,4,5,6,7].map(n=>`<option value="${n}" ${+C.diasSemana===n?"selected":""}>${n} dias</option>`).join("")}</select></label></div>`;
   h+=importarHTML();
   h+=`<div class="sec">Dados</div><div class="set"><div class="sw"><div><h3>Apagar todos os dados</h3><p class="hint">Remove lançamentos, cartões, contas e metas${store.kind==="db"?" da sua conta":" deste aparelho"}. Salve uma cópia antes.</p></div><button class="btn small ghost danger" id="apagarTudo">Apagar</button></div></div>
-    <p class="hint" style="text-align:center">Din ${VERSAO_APP}${APP?` · <a class="priv-link" href="privacidade.html" style="color:inherit">Política de privacidade</a>`:""}</p>`;
+    <p class="hint" style="text-align:center">Din ${VERSAO_APP}${APP?` · <a class="priv-link" href="privacidade.html" style="color:inherit">Política de privacidade</a> · <a class="priv-link" href="termos.html" style="color:inherit">Termos de uso e assinatura</a> · <a class="priv-link" href="mailto:suportedin9@gmail.com" style="color:inherit">Suporte</a>`:""}</p>`;
   $("#p-ajustes").innerHTML=h;
 }
 function catForm(c){ const n=!c; c=c||{}; const cores=CORES_X; return `<form class="add-form" id="catForm" data-id="${esc(c.id||"")}" style="padding:0"><div class="fields">
@@ -3127,6 +3127,7 @@ function paywallHTML(){
     <ul class="pw-lista">${itens.map(i=>`<li>${i}</li>`).join("")}</ul>`}
     ${cta}
     ${letra?`<p class="hint pw-letra">${letra}</p>`:""}
+    ${sou?"":`<p class="hint pw-letra">Ao assinar, você concorda com os <a href="termos.html" target="_blank" rel="noopener" style="color:inherit">Termos de uso e assinatura</a> e a <a href="privacidade.html" target="_blank" rel="noopener" style="color:inherit">Política de privacidade</a>.</p>`}
     ${sou?"":`<div class="row-actions pw-acoes">${play?`<button class="btn small ghost" data-ass="restaurar">Já assinei</button>`:""}<button class="btn small ghost" data-ass="codigo">Tenho um código</button></div>`}
     ${assUi.codigo&&!sou?`<form class="pw-codigo" id="assCodigoForm"><label class="field"><span class="label">Código de acesso</span><input id="assCodigo" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="btn primary">Usar código</button></form>`:""}`;
 }
