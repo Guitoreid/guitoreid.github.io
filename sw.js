@@ -1,6 +1,6 @@
 // Guarda o app no celular para abrir sem internet e avisa contas vencendo.
 // Troque a versão a cada atualização do app.
-const VERSAO = "din-v8";
+const VERSAO = "din-v12";
 const AGENDA = "caderneta-agenda";
 const CONFIG = "din-config";   // assinatura.json fica num cache próprio, que sobrevive às atualizações
 const ARQUIVOS = ["./", "index.html", "manifest.json", "privacidade.html", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
@@ -35,11 +35,20 @@ async function verificarContas() {
     await self.registration.showNotification(a.titulo + " " + quando, { body: "R$ " + brl(a.valor) + " · toque para abrir o Din", icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: a.id });
     avisados[chave] = 1;
   }
+  // à noite, se o dia ficou sem lançamentos, lembra de lançar (o Android escolhe a hora em que acorda o app)
+  const lr = await c.match("lembrete.json"); const lem = lr ? await lr.json().catch(() => null) : null;
+  if (lem && lem.noite && hoje.getHours() >= 18 && lem.ultimo !== h && !avisados["noite@" + h]) {
+    await self.registration.showNotification("Como foi o dia?", { body: "Toque para lançar seus gastos e ganhos de hoje no Din.", icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "noite", data: { url: "./?novo=1" } });
+    avisados["noite@" + h] = 1;
+  }
   for (const k of Object.keys(avisados)) if (k.split("@")[1] < iso(new Date(Date.now() - 7 * 864e5))) delete avisados[k];
   await c.put("avisados.json", new Response(JSON.stringify(avisados), { headers: { "content-type": "application/json" } }));
 }
 self.addEventListener("periodicsync", e => { if (e.tag === "contas") e.waitUntil(verificarContas()); });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => { for (const w of ws) { if ("focus" in w) return w.focus(); } return self.clients.openWindow("./"); }));
+  const url = (e.notification.data && e.notification.data.url) || "./?ver=contas";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
+    for (const w of ws) { if ("focus" in w) return w.focus().then(f => (f && f.navigate) ? f.navigate(url).catch(() => f) : f); }
+    return self.clients.openWindow(url); }));
 });
