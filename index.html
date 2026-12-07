@@ -651,8 +651,14 @@ button.marca{border:0;padding:0;cursor:pointer}
 .ant-cta .hint{margin:0;color:var(--fg)}
 .ant-form{margin-top:10px}
 .ant-form .fields .label{white-space:normal}
-.ant-parc{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.7fr);gap:8px;margin-bottom:8px;align-items:end}
-.ant-parc .field input{min-width:0;width:100%}
+.ant-meses{display:grid;gap:6px}
+.ant-mes{display:grid;grid-template-columns:minmax(0,1fr) 128px;align-items:center;gap:10px;background:var(--bg);border-radius:14px;padding:8px 8px 8px 14px}
+.ant-mes>span{display:grid;line-height:1.25;min-width:0}
+.ant-mes b{font-weight:700;font-size:15px}
+.ant-mes small{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.ant-mes input{width:100%;min-width:0;text-align:right;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-variant-numeric:tabular-nums;color:var(--fg)}
+.ant-mes input:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+@media (max-width:340px){.ant-mes{grid-template-columns:minmax(0,1fr) 112px}}
 .ant-form>.btn.small{justify-self:start}
 </style>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}img{max-width:100%}</style>
@@ -1084,7 +1090,7 @@ const reservadoMetas=()=>r2(sum(cfg().metas,m=>guardadoMeta(m)));
 // ---------- previsão ----------
 // média dos gastos do dia a dia (sem contas fixas nem empréstimos) nos últimos 3 meses completos que têm lançamentos
 function mediaDiaADia(){
-  const ms=[]; for(let k=1;k<=6&&ms.length<3;k++){ const key=addM(mesHoje(),-k); const g=gastosDe(key).filter(i=>!i.fixa&&!cfg().loans.some(l=>l.id===i.conta)&&!(i.parcela>1)&&!(i.anterior&&i.de)); if(g.length) ms.push(sum(g)); }
+  const ms=[]; for(let k=1;k<=6&&ms.length<3;k++){ const key=addM(mesHoje(),-k); const g=gastosDe(key).filter(i=>!i.fixa&&!cfg().loans.some(l=>l.id===i.conta)&&!(i.parcela>1)&&!(i.anterior&&(i.de||i.antParc))); if(g.length) ms.push(sum(g)); }
   return ms.length?r2(ms.reduce((a,b)=>a+b,0)/ms.length):0;
 }
 function previsaoMes(key){
@@ -1095,7 +1101,7 @@ function previsaoMes(key){
 function fimDoMes(){
   const key=mesHoje(), p=previsaoMes(key), atr=atrasadas();
   const hoje=new Date(), dim=ultimoDia(hoje.getFullYear(),hoje.getMonth()+1);
-  const media=mediaDiaADia(), jaVar=sum(gastosDe(key).filter(i=>!i.fixa&&!cfg().loans.some(l=>l.id===i.conta)&&!(i.parcela>1)&&!(i.anterior&&i.de)));
+  const media=mediaDiaADia(), jaVar=sum(gastosDe(key).filter(i=>!i.fixa&&!cfg().loans.some(l=>l.id===i.conta)&&!(i.parcela>1)&&!(i.anterior&&(i.de||i.antParc))));
   const restoDia=media?Math.max(0,r2(media-jaVar)):0;
   const base=cfg().contas.length?saldoTotal():null;
   const sai=r2(p.sai+sum(atr,faltaPagar));
@@ -1921,7 +1927,7 @@ function alertasHTML(key,byCat){
   }
   for(const c of CATS){ const lim=+C.limites[c.id]; if(!lim) continue; const v=byCat[c.id]||0, p=v/lim*100;
     if(p>=100) out.push({c:"bad",t:`${esc(c.nome)} passou do limite`,v:v-lim,pre:"+",act:`data-go="inicio"`}); else if(p>=80) out.push({c:"warn",t:`${esc(c.nome)}: ${Math.round(p)}% do limite`,v:lim-v,pre:"resta ",act:`data-go="inicio"`}); }
-  if(key===mesHoje()) for(const c of C.cards) if(!c.antOk&&!usouCartao(c)) out.push({c:"info",t:`Já tinha gastos no ${esc(c.name)}? Coloque a fatura e as parcelas`,v:null,act:`data-go="carteira" data-goseg="cartoes" data-anterior="${esc(c.id)}"`});
+  if(key===mesHoje()) for(const c of C.cards) if(!c.antOk&&!usouCartao(c)) out.push({c:"info",t:`Já tinha gastos no ${esc(c.name)}? Coloque o valor de cada fatura`,v:null,act:`data-go="carteira" data-goseg="cartoes" data-anterior="${esc(c.id)}"`});
   for(const c of C.cards){ const lim=+c.limite; if(!lim) continue; const u=usadoLimite(c,key); if(u/lim>=.9) out.push({c:"warn",t:`Cartão ${esc(c.name)} perto do limite`,v:Math.max(0,lim-u),pre:"livre ",act:`data-go="carteira" data-goseg="cartoes"`}); }
   if(!out.length) return "";
   return `<div class="sec">Precisa de atenção</div><div class="list">`+out.slice(0,8).map(a=>`<button class="alert-row" ${a.act}><span class="sig ${a.c}"></span><span class="t">${a.t}</span><span class="num">${a.v==null?"":(a.pre||"")+"R$ "+brl(a.v)}</span></button>`).join("")+`</div>`;
@@ -2029,8 +2035,8 @@ function renderCartoes(key){
       ${separadas&&(fiV.total>0||fiV.pago>0)?`<div class="fat-fechada"><div><span class="label">Fatura de ${MESES[km-1]} (fechada) · vence ${ddmm(fiV.venc)}</span><b class="num">R$ ${brl(fiV.total)}</b></div>${statusDe(fiV)}</div>`:""}
       ${lim?`<div class="limit"><i style="width:${pct}%;${pct>=90?"background:var(--danger)":pct>=70?"background:var(--warn)":""}"></i></div><p class="hint">Limite R$ ${brl(lim)} · disponível R$ ${brl(Math.max(0,lim-usado))}${futuro>0?` · R$ ${brl(futuro)} em faturas futuras`:""}</p>`:futuro>0?`<p class="hint">R$ ${brl(futuro)} em faturas futuras.</p>`:""}
       ${!c.fecha?`<p class="hint">Informe o dia de fechamento para as compras irem para a fatura certa.</p>`:""}
-      ${atual&&!c.antOk&&!usouCartao(c)&&ui.anterior!==c.id?`<div class="ant-cta"><p class="hint">Já usava este cartão? Coloque o que já está na fatura e as parcelas que faltam.</p><button class="btn small primary" data-anterior="${esc(c.id)}">Adicionar gastos de antes</button></div>`:""}
-      <div class="row-actions">${separadas?pagar(c,key,fiV):pagar(c,kA,fiA)}${atual&&(c.antOk||usouCartao(c))&&ui.anterior!==c.id?`<button class="btn small" data-anterior="${esc(c.id)}">Gastos de antes</button>`:""}<button class="btn small" data-editk="card" data-editid="${esc(c.id)}">Editar</button><button class="btn small ghost danger" data-delcard="${esc(c.id)}">Remover</button></div>
+      ${atual&&!c.antOk&&!usouCartao(c)&&ui.anterior!==c.id?`<div class="ant-cta"><p class="hint">Já usava este cartão? Coloque o valor que já está em cada fatura.</p><button class="btn small primary" data-anterior="${esc(c.id)}">Colocar faturas de antes</button></div>`:""}
+      <div class="row-actions">${separadas?pagar(c,key,fiV):pagar(c,kA,fiA)}${atual&&(c.antOk||usouCartao(c))&&ui.anterior!==c.id?`<button class="btn small" data-anterior="${esc(c.id)}">Faturas de antes</button>`:""}<button class="btn small" data-editk="card" data-editid="${esc(c.id)}">Editar</button><button class="btn small ghost danger" data-delcard="${esc(c.id)}">Remover</button></div>
     </div>${ui.anterior===c.id?antForm(c):""}`}).join("");
   h+=ui.add==="card"?cardForm(null):`<button class="btn" data-add="card">+ Adicionar cartão</button>`;
   p.innerHTML=h;
@@ -2345,18 +2351,17 @@ const formBtns=(novo,label)=>`<div class="row-actions"><button class="btn primar
 // cartão que já tem algo lançado (compra ou pagamento de fatura)
 const usouCartao=c=>state.gastos.some(g=>g.conta===c.id||(g.tipo==="fatura"&&g.card===c.id));
 // o que já estava no cartão antes do Din: faturas (fechada e aberta) e parcelas que ainda vão cair
-const antParcRow=()=>`<div class="ant-parc"><label class="field"><span class="label">O que foi</span><input class="anDesc" placeholder="Geladeira" autocomplete="off"></label><label class="field"><span class="label">Parcela (R$)</span><input class="anVal" inputmode="decimal" placeholder="150,00"></label><label class="field"><span class="label">Faltam</span><input class="anQtd" inputmode="numeric" placeholder="6"></label></div>`;
+// uma linha por fatura: o valor que o app do banco já mostra nela (compras e parcelas já lançadas)
+function antMesRow(c,k,kA){ const v=venceEm(k,+c.vence||28), tag=k<kA?"fechada · ":k===kA?"aberta · ":"", ano=k.slice(0,4)!==mesHoje().slice(0,4)?" "+k.slice(0,4):"";
+  return `<label class="ant-mes" data-k="${k}"><span><b>${cap(mesNome(k))}${ano}</b><small>${tag}vence ${ddmm(v)}</small></span><input inputmode="decimal" placeholder="0,00" aria-label="Fatura de ${mesNome(k)}"></label>`; }
 function antForm(c){
-  const hj=hojeISO(), kA=faturaMes(c,hj), kF=addM(kA,-1), vA=venceEm(kA,+c.vence||28), vF=venceEm(kF,+c.vence||28), fechada=!!c.fecha&&vF>=hj;
-  return `<form class="add-form ant-form" id="antForm" data-card="${esc(c.id)}"><span class="label">O que já estava no ${esc(c.name)}</span>
-  <p class="hint">Abra o app do banco e copie os valores. O Din coloca cada um na fatura certa.</p>
-  <div class="fields">${fechada?`<label class="field"><span class="label">Fatura fechada · vence ${ddmm(vF)} (R$)</span><input id="anFech" inputmode="decimal" placeholder="0,00"></label>`:""}
-  <label class="field"><span class="label">Fatura aberta · vence ${ddmm(vA)} (R$)</span><input id="anAberta" inputmode="decimal" placeholder="0,00"></label></div>
-  ${fechada?`<p class="hint">A fechada é a que você ainda vai pagar agora. A aberta é a que ainda recebe compras.</p>`:""}
-  <span class="label">Compras parceladas</span>
-  <p class="hint">Só as parcelas que ainda vão cair depois da fatura aberta. Se a fatura aberta tem a parcela 4 de 10, faltam 6.</p>
-  <div id="anParcs">${antParcRow()}</div>
-  <button class="btn small" type="button" data-antmais="1">+ Outra compra parcelada</button>
+  const hj=hojeISO(), kA=faturaMes(c,hj), kF=addM(kA,-1), fechada=!!c.fecha&&venceEm(kF,+c.vence||28)>=hj, k0=fechada?kF:kA;
+  let linhas=""; for(let i=0;i<12;i++) linhas+=antMesRow(c,addM(k0,i),kA);
+  return `<form class="add-form ant-form" id="antForm" data-card="${esc(c.id)}"><span class="label">O que já está no ${esc(c.name)}</span>
+  <p class="hint">No app do banco, veja o valor de cada fatura, inclusive das próximas, onde já aparecem as parcelas. Copie aqui mês a mês e deixe em branco os meses sem nada.</p>
+  <div class="ant-meses" id="anMeses">${linhas}</div>
+  <button class="btn small" type="button" data-antmais="1">+ Mais meses</button>
+  <p class="hint">Daqui para frente, é só falar as compras novas, como “comprei um tênis de 300 em 3 vezes no ${esc(c.name)}”.</p>
   <div class="row-actions"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-cancelform="1">Cancelar</button>${!c.antOk&&!usouCartao(c)?`<button class="btn ghost" type="button" data-antnada="${esc(c.id)}">Não tinha nada</button>`:""}</div></form>`;
 }
 // categoria pelo texto (a palavra mais longa que bater ganha)
@@ -2703,7 +2708,7 @@ function drawOnb(){
     ${o.modo?`<label class="field"><span class="label">Quanto você tem hoje na conta? (opcional)</span><input id="obSaldo" inputmode="decimal" placeholder="Ex.: 850,00" value="${esc(o.saldo||"")}"></label>`:""}
     ${o.modo==="dia"?`<p class="hint">Ótimo. Depois de cada dia de trabalho, toque no microfone e diga algo como “ganhei 280 no Uber, gastei 90 de gasolina e rodei 8 horas”.</p>`:""}
     <div class="row-actions"><button class="btn primary" id="obNext" ${o.modo?"":"disabled"}>Continuar</button><button class="btn ghost" id="obSkip">Pular</button></div>`;
-  if(o.step===2) h=`${steps}<h2>Quais cartões de crédito você usa?</h2><p class="hint">Assim o que você falar “no Nubank” vai direto para a fatura certa. O dia de fechamento e o de vencimento estão na fatura ou no app do banco. Depois, em Cartões, você coloca o que já está na fatura e as parcelas que faltam.</p>
+  if(o.step===2) h=`${steps}<h2>Quais cartões de crédito você usa?</h2><p class="hint">Assim o que você falar “no Nubank” vai direto para a fatura certa. O dia de fechamento e o de vencimento estão na fatura ou no app do banco. Depois, em Cartões, você coloca o valor que já está em cada fatura.</p>
     <div class="cardpick"><span class="label">Banco</span><span class="label">Fecha dia</span><span class="label">Vence dia</span></div>
     ${o.cards.map(c=>`<div class="cardpick"><input class="obN" placeholder="Ex.: Nubank" value="${esc(c.n||"")}" aria-label="Nome do cartão"><input class="obF" inputmode="numeric" placeholder="3" value="${esc(c.f||"")}" aria-label="Dia do fechamento"><input class="obV" inputmode="numeric" placeholder="10" value="${esc(c.v||"")}" aria-label="Dia do vencimento"></div>`).join("")}
     ${o.cards.length<5?`<button class="btn small" id="obMaisCard">+ Outro cartão</button>`:""}
@@ -2883,7 +2888,8 @@ document.addEventListener("click",async e=>{
   else if(d.seg){ ui.seg=d.seg; fechaForms(); render(); }
   else if(d.diamodo){ ui.diaModo=d.diamodo; render(); }
   else if(d.anterior&&!d.go){ ui.add=null; ui.edit=null; ui.anterior=d.anterior; render(); abrirAnt(); }
-  else if(d.antmais){ const w=$("#anParcs"); if(w&&w.children.length<12){ w.insertAdjacentHTML("beforeend",antParcRow()); const q=w.lastElementChild.querySelector("input"); if(q) q.focus(); } }
+  else if(d.antmais){ const w=$("#anMeses"), f=$("#antForm"), c=f&&cfg().cards.find(x=>x.id===f.dataset.card); if(w&&c){ const last=w.lastElementChild.dataset.k, kA=faturaMes(c,hojeISO());
+    let h=""; for(let i=1;i<=12&&w.children.length+i<=48;i++) h+=antMesRow(c,addM(last,i),kA); w.insertAdjacentHTML("beforeend",h); if(w.children.length>=48) t.hidden=true; const q=w.querySelector(`[data-k="${addM(last,1)}"] input`); if(q) q.focus(); } }
   else if(d.antnada){ const c=cfgCopy(), x=c.cards.find(q=>q.id===d.antnada); if(x) x.antOk=true; ui.anterior=null; await store.setConfig(c); toast("Combinado"); }
   else if(d.go){ tab=d.go; if(d.goseg) ui.seg=d.goseg; if(d.anterior){ ui.add=null; ui.edit=null; ui.anterior=d.anterior; } render(); window.scrollTo(0,0); if(d.anterior) abrirAnt(); }
   else if(t.id==="pickFixo"){ tab="carteira"; ui.seg="renda"; render(); window.scrollTo(0,0); const n=$("#nrName"); if(n) n.focus(); }
@@ -2958,22 +2964,14 @@ document.addEventListener("submit",async e=>{
     if(!id){ ui.anterior=obj.id; render(); abrirAnt(); } }   // cartão novo: já pergunta o que estava nele
   else if(f.id==="antForm"){ const c=cfg().cards.find(x=>x.id===f.dataset.card); if(!c) return;
     const hj=hojeISO(), kA=faturaMes(c,hj), novos=[], agora=Date.now();
-    const item=(o)=>Object.assign({id:uid(),conta:c.id,forma:"cartao",data:hj,anterior:true,criado:agora+novos.length,texto:"Gastos de antes do Din"},o);
-    const vF=money(($("#anFech")||{}).value||""), vA=money(($("#anAberta")||{}).value||"");
-    if(vF>0) novos.push(item({valor:r2(vF),cat:"outros",desc:"Fatura fechada (antes do Din)",mesFat:addM(kA,-1)}));
-    if(vA>0) novos.push(item({valor:r2(vA),cat:"outros",desc:"Fatura aberta (antes do Din)",mesFat:kA}));
-    let ruim=null;
-    f.querySelectorAll(".ant-parc").forEach(r=>{ const ds=r.querySelector(".anDesc").value.trim(), v=money(r.querySelector(".anVal").value), q=parseInt(String(r.querySelector(".anQtd").value).replace(/\D/g,""))||0;
-      if(!ds&&!(v>0)&&!q) return;
-      if(!(v>0)||q<1){ ruim=ruim||r.querySelector(!(v>0)?".anVal":".anQtd"); return; }
-      const n=Math.min(q,48), o={valor:r2(v*n),cat:catDoTexto(ds,"compras"),desc:ds?cap(ds):"Compra parcelada",mesFat:addM(kA,1)}; if(n>1) o.parcelas=n;
-      novos.push(item(o)); });
-    if(ruim){ toast("Informe o valor da parcela e quantas faltam"); ruim.focus(); return; }
-    if(!novos.length){ toast("Preencha pelo menos um valor"); const i=f.querySelector("input"); if(i) i.focus(); return; }
+    f.querySelectorAll(".ant-mes").forEach(r=>{ const k=r.dataset.k, v=money(r.querySelector("input").value); if(!(v>0)) return;
+      const g={id:uid(),valor:r2(v),cat:"outros",desc:"Já estava no cartão",conta:c.id,forma:"cartao",data:hj,mesFat:k,anterior:true,criado:agora+novos.length,texto:"Valor da fatura antes do Din"};
+      if(k>kA) g.antParc=true;   // faturas depois da aberta: são parcelas de compras antigas, não dia a dia
+      novos.push(g); });
+    if(!novos.length){ toast("Coloque o valor de pelo menos uma fatura"); const i=f.querySelector(".ant-mes input"); if(i) i.focus(); return; }
     const C=cfgCopy(), x=C.cards.find(q=>q.id===c.id); if(x) x.antOk=true;
     ui.anterior=null; await store.setConfig(C); for(const g of novos) await store.saveGasto(g);
-    const total=sum(novos,g=>+g.valor);
-    toast(`R$ ${brl(total)} colocados no ${c.name}`,async()=>{ for(const g of novos) await store.delGasto(g.id); }); }
+    toast(`R$ ${brl(sum(novos))} em ${novos.length} fatura${novos.length>1?"s":""} do ${c.name}`,async()=>{ for(const g of novos) await store.delGasto(g.id); }); }
   else if(f.id==="loanForm"){ const name=$("#nlName").value.trim(); const parc=money($("#nlParc").value); if(!name||!(parc>0)){toast("Informe nome e parcela");return}
     await salvaLista("loans",{name,parcela:r2(parc),restantes:parseInt($("#nlRest").value)||0,desde:Date.now(),dia:($("#nlDia").value||"").replace(/\D/g,"").slice(0,2)},"Empréstimo salvo"); }
   else if(f.id==="fixaForm"){ const name=$("#nfName").value.trim(); const v=money($("#nfVal").value); if(!name||!(v>0)){toast("Informe nome e valor");return}
