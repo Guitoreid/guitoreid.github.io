@@ -1,16 +1,24 @@
 // Guarda o app no celular para abrir sem internet e avisa contas vencendo.
 // Troque a versão a cada atualização do app.
-const VERSAO = "din-v12";
+const VERSAO = "din-v13";
 const AGENDA = "caderneta-agenda";
 const CONFIG = "din-config";   // assinatura.json fica num cache próprio, que sobrevive às atualizações
-const ARQUIVOS = ["./", "index.html", "manifest.json", "privacidade.html", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
+const ARQUIVOS = ["./", "index.html", "manifest.json", "privacidade.html", "termos.html", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
+// ícones, manifest e páginas vêm sempre da internet primeiro, para logo e cores novas chegarem logo; sem internet, usa a cópia guardada
+const SEMPRE_NOVO = p => p.endsWith("/manifest.json") || p.includes("/icons/") || p.endsWith(".html");
+self.addEventListener("install", e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(a => new Request(a, { cache: "reload" })))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO && k !== AGENDA && k !== CONFIG).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const req = e.request; if (req.method !== "GET") return;
   if (new URL(req.url).pathname.endsWith("/assinatura.json")) {   // sempre a versão nova; sem internet, a última que veio
     e.respondWith(fetch(req, { cache: "no-store" }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CONFIG).then(c => c.put("assinatura.json", cp)); } return r; })
       .catch(() => caches.open(CONFIG).then(c => c.match("assinatura.json")).then(hit => hit || Response.error())));
+    return;
+  }
+  const u = new URL(req.url);
+  if (u.origin === location.origin && req.mode !== "navigate" && SEMPRE_NOVO(u.pathname)) {
+    e.respondWith(fetch(req, { cache: "no-cache" }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSAO).then(c => c.put(req, cp)); } return r; })
+      .catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || Response.error())));
     return;
   }
   if (req.mode === "navigate") { e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSAO).then(c => c.put("index.html", cp)); return r; }).catch(() => caches.match("index.html"))); return; }
